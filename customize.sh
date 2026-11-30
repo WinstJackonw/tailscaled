@@ -15,13 +15,15 @@ SERVICE_DIR="/data/adb/service.d"
 INSTALL_DIR="/data/adb/tailscale"
 INSTALL_BIN_DIR="$INSTALL_DIR/bin"
 
+# A 32-bit installer can run a static AArch64 executable on an ARM64 kernel.
+ui_print "- Checking static Linux ARM64 binary"
+payload="$MODPATH/files/tailscale.arm64"
+chmod 0755 "$payload" && "$payload" --version >/dev/null ||
+  abort "! Cannot execute the static ARM64 binary on this device"
+
 if [ -f "$INSTALL_DIR/scripts/tailscaled.service" ]; then
    ui_print "- Stopping tailscaled service"
    "$INSTALL_DIR/scripts/tailscaled.service" stop 2>&1 > /dev/null
-fi
-
-if [ "$ARCH" != "arm64" ]; then
-  abort "! Unsupported architecture: $ARCH"
 fi
 
 ui_print "- Creating directories"
@@ -29,7 +31,7 @@ ui_print "- Creating directories"
 mkdir -p "$INSTALL_DIR" "$INSTALL_BIN_DIR" "$SERVICE_DIR"
 
 cp -r $MODPATH/tailscale/* "$INSTALL_DIR/"
-mv -f $MODPATH/files/tailscale.combined "$INSTALL_BIN_DIR/tailscale"
+mv -f "$payload" "$INSTALL_BIN_DIR/tailscale"
 cp -f "$INSTALL_BIN_DIR/tailscale" "$INSTALL_BIN_DIR/tailscaled"
 rm -rf $MODPATH/files $MODPATH/tailscale
 

@@ -57,10 +57,10 @@ jobs:
         path: tailscale-build
         ref: ${{ env.TAILSCALE_VERSION }}  
 
-    - name: Setup Go 1.24.x
+    - name: Setup Go
       uses: actions/setup-go@v5
       with:
-        go-version: 'stable'
+        go-version-file: tailscale-build/go.mod
         cache: false
     
     - name: Build Tailscale for Android
@@ -78,26 +78,17 @@ jobs:
 
         echo "BUILD_TAILSCALE_VERSION=${VERSION_SHORT}" >> $GITHUB_ENV
 
-        NDK_BIN_PATH="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+        mkdir -p ../files
+        CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags ts_include_cli,ts_omit_systray -ldflags "$ldflags -linkmode=internal -s -w" -o ../files/tailscale.arm64 -trimpath ./cmd/tailscaled
+        readelf -lW ../files/tailscale.arm64 > "$RUNNER_TEMP/tailscale-phdr"
+        readelf -dW ../files/tailscale.arm64 > "$RUNNER_TEMP/tailscale-dynamic"
+        if grep -w INTERP "$RUNNER_TEMP/tailscale-phdr" || grep -w NEEDED "$RUNNER_TEMP/tailscale-dynamic"; then
+          echo "ARM64 payload must be statically linked"
+          exit 1
+        fi
 
-        echo "Building for arm64"
-        CC=${NDK_BIN_PATH}/aarch64-linux-android21-clang CXX=${NDK_BIN_PATH}/aarch64-linux-android21-clang++ CGO_ENABLED=1 GOOS=android GOARCH=arm64 go build -tags ts_include_cli -ldflags "$ldflags -s -w" -o ./tailscale.combined -trimpath ./cmd/tailscaled
-
-    - name: Install UPX
-      uses: crazy-max/ghaction-upx@v3
-      with:
-        install-only: true
-
-    - name: Compress binaries
+    - name: Remove build sources
       run: |
-        upx --version
-
-        echo "Compressing tailscale binaries for arm64"
-        du -hs ./tailscale-build/tailscale.combined
-        upx --lzma --best ./tailscale-build/tailscale.combined
-        du -hs ./tailscale-build/tailscale.combined
-        mkdir -p files
-        cp ./tailscale-build/tailscale.combined files/tailscale.combined
         rm -rf tailscale-build
     
     - name: Build Magisk Module
@@ -121,6 +112,7 @@ jobs:
     - name: Create Module Zip
       run: |
         mkdir -p dist
+        rm -f "./dist/Magisk-Tailscaled-${{ env.version }}.zip"
         zip -9 -r ./dist/Magisk-Tailscaled-${{ env.version }}.zip . -x "*git*" "dist/*" "*.zip" "*.json" "*.md" "*.patch"
 
     - name: Set up Git

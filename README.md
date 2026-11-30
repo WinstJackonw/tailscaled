@@ -17,7 +17,7 @@ After installation, the Tailscale daemon (`tailscaled`) will run automatically o
 
 ## Limitation
 
-- This module only support `arm64` architecture.
+- Requires an ARM64 kernel. The static Linux AArch64 binary runs with either a 32-bit or 64-bit Android userspace without /system/bin/linker64.
 
 ## Tailscale SSH 
 - For ssh home directory is created at `/data/ssh/root` with Bourne shell (sh) as default shell.

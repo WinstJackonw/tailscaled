@@ -36,6 +36,13 @@ tailscale_down() {
 }
 
 start_tailscaled() {
+
+  # Android netd selects the uplink after the Linux Tailscale routing rules.
+  for family in -4 -6; do
+    if ! ip "$family" rule show | grep -q "^5200:.*fwmark 0x80000/0xff0000 goto 10000"; then
+      ip "$family" rule add pref 5200 fwmark 0x80000/0xff0000 goto 10000 || return 1
+    fi
+  done
   sed -Ei "s/^description=(\[.*][[:space:]]*)?/description=[ ⏲ $current_time | ✔ tailscaled service is running!!! ] /g" "$module_prop"
   PID=$(busybox pidof "${tailscaled_bin}")
   if [ -n "$PID" ]; then
